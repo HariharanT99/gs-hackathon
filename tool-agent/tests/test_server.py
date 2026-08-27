@@ -13,6 +13,7 @@ def _write_config(path: Path) -> Path:
     path.write_text(
         "\n".join(
             [
+                "backend: huggingface",
                 "huggingface:",
                 '  token: "hf_test"',
                 '  model_name: "org/demo-model"',
@@ -67,6 +68,7 @@ def test_health_and_info(client: TestClient) -> None:
     assert client.get("/health").json() == {"status": "ok"}
     info = client.get("/api/info").json()
     assert info["model"] == "huggingface/org/demo-model"
+    assert info["backend"] == "huggingface"
     assert "send_payment" in info["tools"]
 
 

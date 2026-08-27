@@ -6,7 +6,7 @@ from typing import Any
 from strands import Agent
 from strands.models.litellm import LiteLLMModel
 
-from tool_agent.config import AppConfig, huggingface_litellm_model_id
+from tool_agent.config import AppConfig, resolve_litellm_model_id
 from tool_agent.firewall import configure_firewall
 from tool_agent.tools import get_tools
 
@@ -28,16 +28,18 @@ def build_agent(config: AppConfig, *, quiet: bool = False) -> Agent:
         policy_path=config.firewall_policy_path,
         requested_by=config.requested_by,
     )
-    if config.token:
-        os.environ.setdefault("HF_TOKEN", config.token)
 
     client_args: dict[str, Any] = {}
-    if config.token:
-        client_args["api_key"] = config.token
+    if config.backend == "ollama":
+        client_args["api_base"] = config.ollama_base_url
+    else:
+        if config.token:
+            os.environ.setdefault("HF_TOKEN", config.token)
+            client_args["api_key"] = config.token
 
     model = LiteLLMModel(
         client_args=client_args or None,
-        model_id=huggingface_litellm_model_id(config.model_name, config.provider),
+        model_id=resolve_litellm_model_id(config),
     )
     kwargs: dict[str, Any] = {}
     if quiet:

@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from tool_agent.agent import build_agent, result_to_text, run_prompt
-from tool_agent.config import AppConfig, huggingface_litellm_model_id, load_config
+from tool_agent.config import AppConfig, load_config, resolve_litellm_model_id
 from tool_agent.firewall import configure_firewall
 from tool_agent.logger import configure_logging, get_log_path
 from tool_agent.server import create_app
@@ -14,7 +14,10 @@ from tool_agent.server import create_app
 def _banner(config: AppConfig) -> None:
     print()
     print("  tool-agent  —  Strands Agents tool-calling demo")
-    print(f"  model    : {huggingface_litellm_model_id(config.model_name, config.provider)}")
+    print(f"  backend  : {config.backend}")
+    print(f"  model    : {resolve_litellm_model_id(config)}")
+    if config.backend == "ollama":
+        print(f"  ollama   : {config.ollama_base_url}")
     print(f"  log      : {get_log_path()}")
     print(f"  firewall : {config.firewall_url}")
     print("  tools    : get_account_balance, list_recent_transactions,")

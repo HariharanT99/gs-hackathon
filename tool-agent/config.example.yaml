@@ -1,15 +1,23 @@
-# Copy to config.yaml and set your Hugging Face token.
-# Token can also be provided via the HF_TOKEN environment variable
-# (env wins if both are set).
-# The agent is Strands Agents; the model is called through LiteLLM as
-# huggingface/<optional-provider>/<model_name>.
+# Copy to config.yaml and choose a backend.
+# backend: huggingface | ollama
+backend: huggingface
 
+# --- Hugging Face Inference Providers (via LiteLLM) ---
+# Token can also be provided via HF_TOKEN (env wins if both are set).
 huggingface:
   token: ""
   model_name: "Qwen/Qwen2.5-72B-Instruct"
   # Optional Inference Provider, e.g. together, sambanova, fireworks.
   # Leave empty to let Hugging Face pick automatically.
   provider: ""
+
+# --- Local Ollama ---
+# 1) Install Ollama and pull a model: ollama pull llama3.2
+# 2) Set backend: ollama
+# 3) No cloud token required
+ollama:
+  model_name: "llama3.2"
+  base_url: "http://127.0.0.1:11434"
 
 agent:
   max_steps: 8

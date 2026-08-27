@@ -15,7 +15,7 @@ from tool_agent.agent import (
     run_prompt,
     tools_used_from_messages,
 )
-from tool_agent.config import AppConfig, huggingface_litellm_model_id, load_config
+from tool_agent.config import AppConfig, load_config, resolve_litellm_model_id
 from tool_agent.firewall import configure_firewall
 from tool_agent.logger import configure_logging, get_log_path
 from tool_agent.tools import get_tools
@@ -85,7 +85,8 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     @app.get("/api/info")
     def info() -> dict[str, Any]:
         return {
-            "model": huggingface_litellm_model_id(cfg.model_name, cfg.provider),
+            "model": resolve_litellm_model_id(cfg),
+            "backend": cfg.backend,
             "tools": [t.tool_name for t in get_tools()],
             "log": str(get_log_path()),
             "max_steps": cfg.max_steps,

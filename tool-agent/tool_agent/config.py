@@ -8,6 +8,11 @@ from typing import Any
 import yaml
 
 DEFAULT_CONFIG_NAMES = ("config.yaml", "config.example.yaml")
+DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434"
+
+PACKAGE_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_FIREWALL_URL = "http://127.0.0.1:8000"
+DEFAULT_REQUESTED_BY = "tool-agent"
 
 
 def huggingface_litellm_model_id(model_name: str, provider: str | None) -> str:
@@ -20,16 +25,28 @@ def huggingface_litellm_model_id(model_name: str, provider: str | None) -> str:
     return f"huggingface/{name}"
 
 
-PACKAGE_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_FIREWALL_URL = "http://127.0.0.1:8000"
-DEFAULT_REQUESTED_BY = "tool-agent"
+def ollama_litellm_model_id(model_name: str) -> str:
+    """Build the LiteLLM model id for a local Ollama model."""
+    name = model_name.strip()
+    if name.startswith("ollama/") or name.startswith("ollama_chat/"):
+        return name
+    # ollama_chat is better for tool-calling style chat completions.
+    return f"ollama_chat/{name}"
+
+
+def resolve_litellm_model_id(config: "AppConfig") -> str:
+    if config.backend == "ollama":
+        return ollama_litellm_model_id(config.model_name)
+    return huggingface_litellm_model_id(config.model_name, config.provider)
 
 
 @dataclass(frozen=True)
 class AppConfig:
+    backend: str
     token: str
     model_name: str
     provider: str | None
+    ollama_base_url: str
     max_steps: int
     tool_log_path: Path
     config_path: Path
@@ -66,7 +83,7 @@ def resolve_config_path(explicit: str | Path | None = None) -> Path:
     if found is None:
         raise FileNotFoundError(
             "No config.yaml found. Copy config.example.yaml to config.yaml "
-            "and set huggingface.token (or HF_TOKEN)."
+            "and configure huggingface or ollama."
         )
     return found
 
@@ -100,19 +117,39 @@ def load_config(path: str | Path | None = None) -> AppConfig:
     if not isinstance(raw, dict):
         raise ValueError(f"Config file must be a YAML mapping: {config_path}")
 
+    backend = str(raw.get("backend") or os.environ.get("TOOL_AGENT_BACKEND") or "huggingface").strip().lower()
+    if backend not in {"huggingface", "ollama"}:
+        raise ValueError("backend must be 'huggingface' or 'ollama'")
+
     hf = _section(raw, "huggingface")
+    ollama = _section(raw, "ollama")
     agent = _section(raw, "agent")
     logging_cfg = _section(raw, "logging")
     firewall_cfg = _section(raw, "firewall")
 
-    model_name = str(hf.get("model_name") or "").strip()
-    if not model_name:
-        raise ValueError("huggingface.model_name is required in the config file")
+    if backend == "ollama":
+        model_name = str(ollama.get("model_name") or "").strip()
+        if not model_name:
+            raise ValueError("ollama.model_name is required when backend is ollama")
+        token = ""
+        provider = None
+        ollama_base_url = (
+            os.environ.get("OLLAMA_HOST")
+            or os.environ.get("OLLAMA_API_BASE")
+            or str(ollama.get("base_url") or "")
+            or DEFAULT_OLLAMA_BASE_URL
+        ).strip().rstrip("/")
+    else:
+        model_name = str(hf.get("model_name") or "").strip()
+        if not model_name:
+            raise ValueError("huggingface.model_name is required in the config file")
+        file_token = str(hf.get("token") or "").strip()
+        token = (
+            os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN") or file_token
+        ).strip()
+        provider = str(hf.get("provider") or "").strip() or None
+        ollama_base_url = DEFAULT_OLLAMA_BASE_URL
 
-    file_token = str(hf.get("token") or "").strip()
-    token = (os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN") or file_token).strip()
-
-    provider = str(hf.get("provider") or "").strip() or None
     max_steps = int(agent.get("max_steps") or 8)
     if max_steps < 1:
         raise ValueError("agent.max_steps must be >= 1")
@@ -128,9 +165,11 @@ def load_config(path: str | Path | None = None) -> AppConfig:
     requested_by = str(firewall_cfg.get("requested_by") or "").strip() or DEFAULT_REQUESTED_BY
 
     return AppConfig(
+        backend=backend,
         token=token,
         model_name=model_name,
         provider=provider,
+        ollama_base_url=ollama_base_url,
         max_steps=max_steps,
         tool_log_path=log_path,
         config_path=config_path,
