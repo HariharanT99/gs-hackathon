@@ -1,0 +1,23 @@
+# Copy to config.yaml and set your Hugging Face token.
+# Token can also be provided via the HF_TOKEN environment variable
+# (env wins if both are set).
+# The agent is Strands Agents; the model is called through LiteLLM as
+# huggingface/<optional-provider>/<model_name>.
+
+huggingface:
+  token: ""
+  model_name: "Qwen/Qwen2.5-72B-Instruct"
+  # Optional Inference Provider, e.g. together, sambanova, fireworks.
+  # Leave empty to let Hugging Face pick automatically.
+  provider: ""
+
+agent:
+  max_steps: 8
+
+logging:
+  tool_log_path: "./logs/tool_calls.log"
+
+firewall:
+  url: "http://127.0.0.1:8000"
+  policy_path: "./firewall.yaml"
+  requested_by: "tool-agent"

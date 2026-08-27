@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-chat"
+version = "0.1.0"
+description = "Simple chat window for the tool-agent server"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "jinja2>=3.1.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0.0", "httpx>=0.27.0"]
+
+[project.scripts]
+agent-chat = "agent_chat.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["agent_chat*"]
+
+[tool.setuptools.package-data]
+agent_chat = ["ui/templates/*", "ui/static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

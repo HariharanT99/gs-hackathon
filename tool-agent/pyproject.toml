@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tool-agent"
+version = "0.1.0"
+description = "Strands Agents tool-calling demo for Agent Firewall middleware"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "strands-agents[litellm]>=1.20.0",
+    "pyyaml>=6.0",
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0.0"]
+
+[project.scripts]
+tool-agent = "tool_agent.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["tool_agent*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

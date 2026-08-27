@@ -1,0 +1,45 @@
+# Policy for this consuming app. Dashboard users are local auth (hackathon demo).
+# Serve with: agent-firewall serve --policy ./firewall.yaml
+
+users:
+  - username: admin
+    password: admin123
+    display_name: Admin Approver
+  - username: alice
+    password: alice123
+    display_name: Alice
+
+rules:
+  - name: high-value-payments
+    match:
+      tool_name: send_payment
+      payload_contains:
+        field: amount
+        operator: ">"
+        value: 1000
+    action: require_approval
+    risk_level: high
+    timeout_seconds: 120
+
+  - name: low-value-payments
+    match:
+      tool_name: send_payment
+      payload_contains:
+        field: amount
+        operator: "<="
+        value: 1000
+    action: allow
+    risk_level: low
+
+  - name: any-deletion
+    match:
+      tool_name: "delete_*"
+    action: require_approval
+    risk_level: high
+    timeout_seconds: 90
+
+  - name: block-transfer-all
+    match:
+      tool_name: transfer_all_funds
+    action: block
+    risk_level: high

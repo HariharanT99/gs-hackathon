@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agent Chat</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="frame">
+    <header class="topbar">
+      <div>
+        <div class="brand">Agent Chat</div>
+        <div class="sub" id="model-line">Connecting to tool-agent…</div>
+      </div>
+      <div class="top-actions">
+        <span id="status" class="status waiting">Checking server</span>
+        <button type="button" class="btn ghost" id="new-chat">New chat</button>
+      </div>
+    </header>
+
+    <main id="transcript" class="transcript" aria-live="polite">
+      <div class="welcome" id="welcome">
+        <h1>Ask the operations agent</h1>
+        <p>This window talks to the <code>tool-agent</code> server. Tools are stubs that write a log line.</p>
+        <div class="chips" id="chips"></div>
+      </div>
+    </main>
+
+    <form id="composer" class="composer">
+      <label class="sr-only" for="prompt">Message</label>
+      <textarea id="prompt" rows="1" placeholder="Pay 500 to vendor_a" autocomplete="off"></textarea>
+      <button type="submit" class="btn primary" id="send">Send</button>
+    </form>
+    <p class="hint" id="hint"></p>
+  </div>
+  <script>window.AGENT_URL = {{ agent_url | tojson }};</script>
+  <script src="/static/chat.js"></script>
+</body>
+</html>
