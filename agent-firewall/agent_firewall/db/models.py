@@ -56,6 +56,7 @@ class AuditLog(Base):
     decided_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
     timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     matched_rule: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 def make_engine(db_path: str):
@@ -69,5 +70,17 @@ def make_session_factory(db_path: str):
     return engine, sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 
+def _ensure_sqlite_columns(engine) -> None:
+    """Add columns introduced after first install (SQLite has no migrations)."""
+    if engine.dialect.name != "sqlite":
+        return
+    with engine.begin() as conn:
+        rows = conn.exec_driver_sql("PRAGMA table_info(audit_log)").fetchall()
+        columns = {row[1] for row in rows}
+        if rows and "reason" not in columns:
+            conn.exec_driver_sql("ALTER TABLE audit_log ADD COLUMN reason TEXT")
+
+
 def init_db(engine) -> None:
     Base.metadata.create_all(bind=engine)
+    _ensure_sqlite_columns(engine)
