@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}Agent Firewall{% endblock %}</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Agent Firewall</div>
+    {% if user %}
+    <nav>
+      <a href="/">Approvals</a>
+      <span class="user">Signed in as {{ user.display_name }}</span>
+      <form method="post" action="/logout" class="inline">
+        <button type="submit" class="btn ghost">Logout</button>
+      </form>
+    </nav>
+    {% endif %}
+  </header>
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
