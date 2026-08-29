@@ -17,6 +17,7 @@ class PolicyEngine:
         self.policy_path = Path(policy_path) if policy_path else None
         self._rules: list[dict] = []
         self._users: list[dict] = []
+        self._guards_config: dict[str, Any] = {}
         if rules is not None:
             self._rules = list(rules)
         elif self.policy_path is not None:
@@ -30,6 +31,11 @@ class PolicyEngine:
     def users(self) -> list[dict]:
         return list(self._users)
 
+    @property
+    def guards_config(self) -> dict[str, Any]:
+        """The ``guards:`` section from the policy YAML (injection, PII, etc.)."""
+        return dict(self._guards_config)
+
     def reload(self) -> None:
         if self.policy_path is None:
             raise ValueError("No policy_path configured")
@@ -39,6 +45,7 @@ class PolicyEngine:
             data = yaml.safe_load(f) or {}
         self._rules = list(data.get("rules") or [])
         self._users = list(data.get("users") or [])
+        self._guards_config = dict(data.get("guards") or {})
 
     def evaluate(self, tool_name: str, payload: dict[str, Any] | None = None) -> PolicyDecision:
         payload = payload or {}
@@ -63,9 +70,22 @@ class PolicyEngine:
         pattern = match.get("tool_name")
         if pattern is not None and not self._tool_name_matches(str(pattern), tool_name):
             return False
+
         payload_rule = match.get("payload_contains")
-        if payload_rule is not None and not self._payload_matches(payload_rule, payload):
-            return False
+        if payload_rule is not None:
+            # Support a single dict OR a list of dicts (AND logic).
+            conditions: list[dict]
+            if isinstance(payload_rule, dict):
+                conditions = [payload_rule]
+            elif isinstance(payload_rule, list):
+                conditions = payload_rule
+            else:
+                conditions = []
+
+            for condition in conditions:
+                if not self._payload_matches(condition, payload):
+                    return False
+
         return True
 
     @staticmethod
@@ -100,3 +120,4 @@ class PolicyEngine:
         except TypeError:
             return False
         return False
+

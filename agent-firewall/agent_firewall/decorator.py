@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Callable
 from functools import wraps
 from typing import Any, TypeVar
@@ -14,7 +15,10 @@ from agent_firewall.waiter import start_approval_waiter
 
 F = TypeVar("F", bound=Callable[..., Any])
 
+logger = logging.getLogger(__name__)
+
 _policy_engine: PolicyEngine | None = None
+_guard_pipeline: Any = None  # lazy import to avoid circular imports
 
 
 def _get_policy_engine() -> PolicyEngine:
@@ -25,19 +29,52 @@ def _get_policy_engine() -> PolicyEngine:
     return _policy_engine
 
 
+def _get_guard_pipeline():
+    """Build or return the cached ``GuardPipeline`` from the policy YAML ``guards:`` section."""
+    global _guard_pipeline
+    if _guard_pipeline is None:
+        from agent_firewall.guards.pipeline import GuardPipeline
+
+        engine = _get_policy_engine()
+        guards_config = engine.guards_config
+        if guards_config:
+            _guard_pipeline = GuardPipeline.from_policy_config(guards_config)
+        else:
+            # No guards configured — return a no-op pipeline.
+            _guard_pipeline = GuardPipeline()
+    return _guard_pipeline
+
+
 def reload_policy() -> None:
+    global _guard_pipeline
     _get_policy_engine().reload()
+    _guard_pipeline = None  # Force rebuild on next call.
 
 
 def guarded_tool(
     require_approval: bool | None = None,
     risk_level_hint: str | None = None,
+    scan_injection: bool | None = None,
+    scan_pii: bool | None = None,
 ) -> Callable[[F], F]:
     """
     Intercept tool calls and apply YAML policy (+ optional decorator override).
 
     Non-blocking on require_approval: returns a dashboard message immediately and
     executes the real tool in a background waiter after approve.
+
+    Parameters
+    ----------
+    require_approval:
+        Force HITL regardless of YAML policy.
+    risk_level_hint:
+        Override the risk level for this tool.
+    scan_injection:
+        Override the YAML ``guards.injection_detection.enabled`` setting for
+        this specific tool.  ``True`` to force scanning, ``False`` to skip.
+    scan_pii:
+        Override the YAML ``guards.pii_policy.enabled`` setting for this
+        specific tool.  ``True`` to force scanning, ``False`` to skip.
     """
 
     def decorator(fn: F) -> F:
@@ -58,13 +95,57 @@ def guarded_tool(
                     timeout_seconds=decision.timeout_seconds or 120,
                 )
 
+            # --- Run guard pipeline (injection + PII) ---
+            guard_details: dict[str, Any] = {}
+            try:
+                pipeline = _get_guard_pipeline()
+
+                # Apply per-decorator overrides.
+                if scan_injection is not None:
+                    pipeline.injection_enabled = scan_injection
+                if scan_pii is not None:
+                    pipeline.pii_enabled = scan_pii
+
+                guard_result = pipeline.evaluate(fn.__name__, payload)
+                guard_details = guard_result.guard_details
+
+                # Guards can escalate the action but never downgrade it.
+                if guard_result.action == PolicyAction.BLOCK and decision.action != PolicyAction.BLOCK:
+                    from agent_firewall.models import PolicyDecision
+
+                    decision = PolicyDecision(
+                        action=PolicyAction.BLOCK,
+                        risk_level="critical",
+                        matched_rule=f"guard:{guard_result.reason}",
+                        timeout_seconds=decision.timeout_seconds,
+                    )
+                elif (
+                    guard_result.action == PolicyAction.REQUIRE_APPROVAL
+                    and decision.action == PolicyAction.ALLOW
+                ):
+                    from agent_firewall.models import PolicyDecision
+
+                    decision = PolicyDecision(
+                        action=PolicyAction.REQUIRE_APPROVAL,
+                        risk_level=risk_level_hint or "high",
+                        matched_rule=f"guard:{guard_result.reason}",
+                        timeout_seconds=decision.timeout_seconds or 120,
+                    )
+            except Exception:  # noqa: BLE001
+                logger.warning("Guard pipeline error for %s — proceeding with policy only", fn.__name__, exc_info=True)
+
             client = FirewallClient()
             requested_by = get_current_user()
+
+            # Merge guard scan details into the audit payload so the dashboard can show them.
+            audit_extra: dict[str, Any] = {}
+            if guard_details:
+                audit_extra["guard_scan"] = guard_details
 
             if decision.action == PolicyAction.BLOCK:
                 client.log_audit(
                     tool_name=fn.__name__,
-                    payload=payload,
+                    payload={**payload, **audit_extra},
                     decision="auto_block",
                     requested_by=requested_by,
                     matched_rule=decision.matched_rule,
@@ -77,7 +158,7 @@ def guarded_tool(
             if decision.action == PolicyAction.ALLOW:
                 client.log_audit(
                     tool_name=fn.__name__,
-                    payload=payload,
+                    payload={**payload, **audit_extra},
                     decision="auto_allow",
                     requested_by=requested_by,
                     matched_rule=decision.matched_rule,
@@ -87,7 +168,7 @@ def guarded_tool(
             # require_approval
             pending_id = client.create_pending(
                 tool_name=fn.__name__,
-                payload=payload,
+                payload={**payload, **audit_extra},
                 risk_level=risk_level_hint or decision.risk_level,
                 matched_rule=decision.matched_rule,
                 requested_by=requested_by,

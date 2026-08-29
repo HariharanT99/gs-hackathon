@@ -19,6 +19,34 @@ async function api(path, options = {}) {
 /** Preserve typed reasons across auto-refresh re-renders. */
 const reasonDrafts = new Map();
 
+function guardBadges(payload) {
+  const scan = payload && payload.guard_scan;
+  if (!scan) return "";
+  const parts = [];
+
+  // Injection score badge
+  const inj = scan.injection;
+  if (inj && typeof inj.score === "number" && inj.score > 0) {
+    const pct = Math.round(inj.score * 100);
+    const cls = inj.score >= 0.8 ? "high" : inj.score >= 0.5 ? "medium" : "low";
+    parts.push(`<span class="badge ${cls}" title="Injection score: ${pct}%">⚠ Injection ${pct}%</span>`);
+  }
+
+  // PII detection tags
+  const pii = scan.pii;
+  if (pii && typeof pii === "object") {
+    const types = new Set();
+    for (const [field, fieldTypes] of Object.entries(pii)) {
+      if (Array.isArray(fieldTypes)) fieldTypes.forEach((t) => types.add(t));
+    }
+    if (types.size > 0) {
+      parts.push(`<span class="badge medium" title="PII detected">🔒 PII: ${[...types].join(", ")}</span>`);
+    }
+  }
+
+  return parts.length ? `<div class="guard-badges">${parts.join(" ")}</div>` : "";
+}
+
 function riskBadge(level) {
   const cls = (level || "medium").toLowerCase();
   return `<span class="badge ${cls}">${cls}</span>`;
@@ -161,6 +189,7 @@ function renderPending(items, { force = false } = {}) {
           </div>
           ${riskBadge(item.risk_level)}
         </div>
+        ${guardBadges(item.payload)}
         <pre class="payload">${escapeHtml(JSON.stringify(item.payload, null, 2))}</pre>
         <div class="actions">
           <label>Reason (optional)

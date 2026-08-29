@@ -19,7 +19,7 @@
 body {
   margin: 0;
   background:
-    radial-gradient(circle at top left, rgba(15, 110, 86, 0.08), transparent 40%),
+    radial-gradient(circle at top left, rgba(15, 110, 86, 0.08), transparent 600px),
     linear-gradient(180deg, #f7f4ee, var(--bg));
   color: var(--ink);
   min-height: 100vh;
@@ -116,6 +116,17 @@ input, textarea {
 .badge.high { background: #fde8e8; color: var(--high); }
 .badge.medium { background: #fff4d6; color: var(--medium); }
 .badge.low { background: #e5f6ef; color: var(--low); }
+
+.guard-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0;
+}
+.guard-badges .badge {
+  font-size: 0.72rem;
+  padding: 0.18rem 0.5rem;
+}
 
 .decision {
   display: inline-block;
