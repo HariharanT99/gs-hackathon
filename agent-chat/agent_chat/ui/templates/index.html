@@ -4,18 +4,36 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Agent Chat</title>
-  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="/static/styles.css?v=3" />
 </head>
 <body>
-  <div class="frame">
+  <section id="login-screen" class="login-wrap is-visible">
+    <form id="login-form" class="login-card">
+      <h1>Sign in to chat</h1>
+      <p class="login-lead">Use your name so the approval dashboard shows who requested each tool call.</p>
+      <p id="login-error" class="alert" hidden></p>
+      <label>Username
+        <input id="login-username" name="username" required autocomplete="username" />
+      </label>
+      <label>Password
+        <input id="login-password" name="password" type="password" required autocomplete="current-password" />
+      </label>
+      <button type="submit" class="btn primary" id="login-submit">Sign in</button>
+      <p class="hint" id="login-hint">Demo users: hariharant, nazur, sam — password is name@123.</p>
+    </form>
+  </section>
+
+  <div id="chat-screen" class="frame">
     <header class="topbar">
       <div>
         <div class="brand">Agent Chat</div>
         <div class="sub" id="model-line">Connecting to tool-agent…</div>
       </div>
       <div class="top-actions">
+        <span id="signed-in" class="user-pill"></span>
         <span id="status" class="status waiting">Checking server</span>
         <button type="button" class="btn ghost" id="new-chat">New chat</button>
+        <button type="button" class="btn ghost" id="logout">Log out</button>
       </div>
     </header>
 
@@ -35,6 +53,6 @@
     <p class="hint" id="hint"></p>
   </div>
   <script>window.AGENT_URL = {{ agent_url | tojson }};</script>
-  <script src="/static/chat.js"></script>
+  <script src="/static/chat.js?v=3"></script>
 </body>
 </html>

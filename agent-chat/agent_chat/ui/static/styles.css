@@ -23,25 +23,27 @@ body {
 }
 
 .frame {
+  display: none;
   max-width: 760px;
   height: 100%;
   margin: 0 auto;
-  display: grid;
   grid-template-rows: auto 1fr auto auto;
   padding: 0 1rem 0.75rem;
 }
+.frame.is-visible { display: grid; }
 
 .topbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 1rem;
   padding: 1rem 0;
   border-bottom: 1px solid var(--line);
 }
 .brand { font-weight: 700; letter-spacing: 0.02em; }
 .sub { color: var(--muted); font-size: 0.85rem; margin-top: 0.15rem; }
-.top-actions { display: flex; gap: 0.6rem; align-items: center; }
+.top-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
 
 .status {
   font-size: 0.75rem;
@@ -164,6 +166,54 @@ textarea:focus { outline: none; }
 .btn.ghost { background: transparent; }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .hint { color: var(--muted); font-size: 0.8rem; margin: 0.4rem 0 0; min-height: 1.1rem; }
+
+.login-wrap {
+  display: none;
+  min-height: 100%;
+  place-items: center;
+  padding: 1.5rem;
+}
+.login-wrap.is-visible { display: grid; }
+.login-card {
+  width: min(420px, 100%);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 1.75rem;
+  display: grid;
+  gap: 0.9rem;
+  box-shadow: 0 10px 30px rgba(28, 27, 25, 0.08);
+}
+.login-card h1 { margin: 0; font-size: 1.45rem; }
+.login-lead { margin: 0; color: var(--muted); }
+.login-card label { display: grid; gap: 0.35rem; font-weight: 600; }
+.login-card input {
+  width: 100%;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: inherit;
+  background: #fff;
+  color: var(--ink);
+}
+.login-card input:focus { outline: 2px solid rgba(15, 110, 86, 0.35); border-color: var(--accent); }
+.login-card .btn.primary { justify-self: start; }
+.alert {
+  background: #fff1f0;
+  border: 1px solid #f0c2c0;
+  color: var(--danger);
+  padding: 0.7rem 0.85rem;
+  border-radius: 10px;
+  margin: 0;
+}
+.user-pill {
+  font-size: 0.85rem;
+  color: var(--muted);
+  padding: 0.25rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+}
 .sr-only {
   position: absolute;
   width: 1px;

@@ -9,6 +9,9 @@ def test_window_renders_agent_url() -> None:
     assert page.status_code == 200
     assert "Agent Chat" in page.text
     assert "http://127.0.0.1:8765" in page.text
+    assert "Sign in to chat" in page.text
+    assert 'id="logout"' in page.text
+    assert "hariharant" in page.text
 
 
 def test_health() -> None:

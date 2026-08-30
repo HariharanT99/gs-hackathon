@@ -22,7 +22,15 @@ pip install -e .
 python -m agent_chat
 ```
 
-Open http://127.0.0.1:3000
+Open http://127.0.0.1:3000 and sign in before chatting.
+
+Demo users (password is `<name>@123`):
+
+- `hariharant` / `hariharant@123`
+- `nazur` / `nazur@123`
+- `sam` / `sam@123`
+
+That name is what the firewall dashboard shows under **Requested by**. Use **Log out** to return to the sign-in screen.
 
 The UI calls `http://127.0.0.1:8765` by default. Override with:
 
