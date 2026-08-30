@@ -77,7 +77,8 @@ def _serve(argv: list[str]) -> int:
     )
     _banner(config)
     print(f"  chat API : http://{args.host}:{args.port}")
-    print("  endpoints: POST /api/chat  GET /api/info  GET /health")
+    print("  login    : hariharant / nazur / sam (password is <name>@123)")
+    print("  endpoints: POST /api/auth/login  POST /api/chat  GET /api/info")
     print()
 
     if not config.token:

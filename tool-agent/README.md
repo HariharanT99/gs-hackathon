@@ -80,12 +80,17 @@ python -m tool_agent serve
 
 Keep the chat server running so background waiters can execute a tool after you approve it.
 
+Chat and reset require a login token. Demo users: **hariharant**, **nazur**, **sam** (password is `<name>@123`). The signed-in name is sent to the firewall dashboard as **Requested by**.
+
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/health` | Liveness |
-| GET | `/api/info` | Model name, backend, tool list, firewall URL |
-| POST | `/api/chat` | `{ "message": "...", "session_id": "optional" }` |
-| POST | `/api/chat/reset` | Clear a session (`session_id` optional) |
+| GET | `/api/info` | Model name, backend, tool list, firewall URL, users |
+| POST | `/api/auth/login` | `{ "username": "...", "password": "..." }` → token |
+| POST | `/api/auth/logout` | Revoke the bearer token |
+| GET | `/api/auth/me` | Current signed-in username |
+| POST | `/api/chat` | `{ "message": "...", "session_id": "optional" }` (bearer token) |
+| POST | `/api/chat/reset` | Clear a session (`session_id` optional, bearer token) |
 
 Interactive loop:
 

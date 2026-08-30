@@ -4,7 +4,7 @@ import threading
 import uuid
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -15,6 +15,7 @@ from tool_agent.agent import (
     run_prompt,
     tools_used_from_messages,
 )
+from tool_agent.auth import AuthStore
 from tool_agent.config import AppConfig, load_config, resolve_litellm_model_id
 from tool_agent.firewall import configure_firewall
 from tool_agent.logger import configure_logging, get_log_path
@@ -34,6 +35,16 @@ class ChatResponse(BaseModel):
 
 class ResetRequest(BaseModel):
     session_id: str | None = None
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1)
+    password: str = Field(min_length=1)
+
+
+class LoginResponse(BaseModel):
+    username: str
+    token: str
 
 
 class SessionStore:
@@ -58,6 +69,13 @@ class SessionStore:
         return sid
 
 
+def _bearer_token(authorization: str | None) -> str | None:
+    header = (authorization or "").strip()
+    if header.lower().startswith("bearer "):
+        return header[7:].strip() or None
+    return None
+
+
 def create_app(config: AppConfig | None = None) -> FastAPI:
     cfg = config or load_config()
     configure_logging(cfg.tool_log_path)
@@ -67,6 +85,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         requested_by=cfg.requested_by,
     )
     store = SessionStore(cfg)
+    auth = AuthStore()
 
     app = FastAPI(title="tool-agent", version="0.1.0")
     app.add_middleware(
@@ -77,6 +96,13 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     )
     app.state.config = cfg
     app.state.sessions = store
+    app.state.auth = auth
+
+    def require_user(authorization: str | None) -> str:
+        username = auth.user_for(_bearer_token(authorization))
+        if username is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
+        return username
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -91,12 +117,34 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
             "log": str(get_log_path()),
             "max_steps": cfg.max_steps,
             "firewall_url": cfg.firewall_url,
+            "users": auth.usernames(),
         }
 
+    @app.get("/api/auth/users")
+    def auth_users() -> dict[str, list[str]]:
+        return {"users": auth.usernames()}
+
+    @app.post("/api/auth/login", response_model=LoginResponse)
+    def login(body: LoginRequest) -> LoginResponse:
+        token = auth.login(body.username, body.password)
+        if token is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid username or password")
+        return LoginResponse(username=body.username.strip(), token=token)
+
+    @app.post("/api/auth/logout")
+    def logout(authorization: str | None = Header(default=None)) -> dict[str, bool]:
+        auth.logout(_bearer_token(authorization))
+        return {"ok": True}
+
+    @app.get("/api/auth/me")
+    def me(authorization: str | None = Header(default=None)) -> dict[str, str]:
+        return {"username": require_user(authorization)}
+
     @app.post("/api/chat", response_model=ChatResponse)
-    def chat(body: ChatRequest) -> ChatResponse:
+    def chat(body: ChatRequest, authorization: str | None = Header(default=None)) -> ChatResponse:
+        username = require_user(authorization)
         session_id, agent = store.get_or_create(body.session_id)
-        set_current_user(f"{cfg.requested_by}:{session_id}")
+        set_current_user(username)
         try:
             result = run_prompt(agent, body.message.strip(), cfg.max_steps)
         except Exception as exc:
@@ -109,7 +157,11 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         )
 
     @app.post("/api/chat/reset")
-    def reset(body: ResetRequest | None = None) -> dict[str, str]:
+    def reset(
+        body: ResetRequest | None = None,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, str]:
+        require_user(authorization)
         session_id = store.reset(body.session_id if body else None)
         return {"session_id": session_id}
 
