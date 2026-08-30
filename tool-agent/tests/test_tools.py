@@ -59,6 +59,24 @@ def test_allowed_tools_write_json_log_lines(tmp_path: Path, mock_firewall) -> No
     ]
 
 
+def test_balance_without_account_id_does_not_run(tmp_path: Path, mock_firewall) -> None:
+    log_path = tmp_path / "tool_calls.log"
+    configure_logging(log_path)
+    result = get_account_balance(account_id="   ")
+    assert "was not executed" in result
+    assert "account_id" in result
+    assert not log_path.exists()
+
+
+def test_send_payment_without_recipient_does_not_run(tmp_path: Path, mock_firewall) -> None:
+    log_path = tmp_path / "tool_calls.log"
+    configure_logging(log_path)
+    result = send_payment(amount=500, to="")
+    assert "was not executed" in result
+    assert "to" in result
+    assert not log_path.exists()
+
+
 def test_high_value_payment_requires_approval(tmp_path: Path, mock_firewall) -> None:
     log_path = tmp_path / "tool_calls.log"
     configure_logging(log_path)

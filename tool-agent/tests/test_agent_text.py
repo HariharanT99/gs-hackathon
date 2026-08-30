@@ -1,4 +1,4 @@
-from tool_agent.agent import result_to_text, tools_used_from_messages
+from tool_agent.agent import SYSTEM_PROMPT, result_to_text, tools_used_from_messages
 
 
 class _Result:
@@ -28,3 +28,14 @@ def test_tools_used_from_last_user_turn_only() -> None:
         {"role": "assistant", "content": [{"text": "done"}]},
     ]
     assert tools_used_from_messages(messages) == ["send_payment"]
+
+
+def test_system_prompt_tells_local_models_how_to_answer() -> None:
+    prompt = SYSTEM_PROMPT.lower()
+    assert "quote the tool" in prompt
+    assert "already displayed" in prompt
+    assert "send $500" in prompt or "send 500" in prompt
+    assert "do not invent" in prompt
+    assert "only that one request" in prompt
+    assert "cannot know whether older requests" in prompt
+    assert 'get_account_balance(account_id="acc-1001")' in prompt
