@@ -12,6 +12,7 @@ from agent_firewall.guards.groundedness_checker import (
     ClaimResult,
     GroundednessReport,
     check_groundedness,
+    format_grounded_answer,
 )
 from agent_firewall.guards.pipeline import GuardPipeline, GuardResult
 
@@ -26,6 +27,7 @@ __all__ = [
     "ClaimResult",
     "GroundednessReport",
     "check_groundedness",
+    "format_grounded_answer",
     "GuardPipeline",
     "GuardResult",
 ]

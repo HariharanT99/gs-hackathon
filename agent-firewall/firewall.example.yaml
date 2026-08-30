@@ -45,8 +45,10 @@ rules:
     risk_level: high
 
 # ---------------------------------------------------------------------------
-# Guard pipeline — injection detection, PII scanning, groundedness.
+# Guard pipeline — injection detection and PII scanning.
 # These run BEFORE policy rules and can escalate the action (never downgrade).
+# Groundedness is a standalone post-answer API (check_groundedness /
+# format_grounded_answer), not part of this pre-tool pipeline.
 # ---------------------------------------------------------------------------
 guards:
   injection_detection:

@@ -47,6 +47,19 @@ def delete_account(user_id: str) -> str:
 Set `FIREWALL_URL` if the dashboard is not on `http://127.0.0.1:8000`.
 Set `FIREWALL_POLICY_PATH` to your YAML policy file.
 
+## Groundedness (post-answer)
+
+After your RAG agent generates an answer, check business claims against retrieved chunks. Greetings, questions, and “I don’t know” lines are skipped. Weakly grounded sentences are marked in the returned text; they are not sent to the approval dashboard.
+
+```python
+from agent_firewall import check_groundedness, format_grounded_answer
+
+report = check_groundedness(answer, source_chunks)
+user_visible = format_grounded_answer(answer, report)
+```
+
+This uses embedding cosine similarity (`all-MiniLM-L6-v2`), not a full entailment model. Threshold `0.5` is a demo default. Install `agent-firewall[ml]` for the embedding backend; without it the checker falls back to word overlap.
+
 ## Mount into your own FastAPI app
 
 ```python
@@ -77,6 +90,6 @@ If no rule matches, the default is **allow** (fail-open for the hackathon).
 ## Non-goals (v1)
 
 - OAuth/SSO beyond local + passthrough stub
-- Injection / groundedness / PII middleware
+- Full NLI entailment for groundedness (cosine similarity only)
 - WebSockets (polling is used)
 - Auto-starting the server on first tool call
