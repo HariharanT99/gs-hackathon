@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import inspect
 import logging
 import threading
 import time
@@ -11,6 +13,13 @@ from agent_firewall.config import get_settings
 from agent_firewall.models import PendingStatus
 
 logger = logging.getLogger(__name__)
+
+
+def _invoke_tool(fn: Callable[..., Any], args: tuple, kwargs: dict[str, Any]) -> None:
+    """Call a sync or async tool. Async tools run on a fresh loop in this thread."""
+    result = fn(*args, **kwargs)
+    if inspect.isawaitable(result):
+        asyncio.run(result)
 
 
 def start_approval_waiter(
@@ -41,7 +50,7 @@ def start_approval_waiter(
                 if status == PendingStatus.APPROVED.value:
                     error_message = None
                     try:
-                        fn(*args, **kwargs)
+                        _invoke_tool(fn, args, kwargs)
                     except Exception as exc:  # noqa: BLE001 — capture for dashboard
                         error_message = str(exc)
                         logger.exception("Tool failed after approval #%s", pending_id)

@@ -9,6 +9,16 @@ import uvicorn
 from agent_firewall.config import get_settings
 
 
+def _example_policy_path() -> Path | None:
+    """Resolve firewall.example.yaml for wheel installs and local checkouts."""
+    candidates = [
+        Path(__file__).resolve().parent / "data" / "firewall.example.yaml",
+        Path.cwd() / "firewall.example.yaml",
+        Path(__file__).resolve().parents[1] / "firewall.example.yaml",
+    ]
+    return next((p for p in candidates if p.exists()), None)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="agent-firewall", description="Agent Firewall CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -26,14 +36,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     if args.command == "init-policy":
-        src = Path(__file__).resolve().parent.parent / "firewall.example.yaml"
-        # example lives at package root next to pyproject when installed editable
-        candidates = [
-            Path.cwd() / "firewall.example.yaml",
-            Path(__file__).resolve().parents[1] / "firewall.example.yaml",
-            Path(__file__).resolve().parents[2] / "firewall.example.yaml",
-        ]
-        example = next((p for p in candidates if p.exists()), None)
+        example = _example_policy_path()
         if example is None:
             raise SystemExit("firewall.example.yaml not found")
         dest = Path.cwd() / "firewall.yaml"

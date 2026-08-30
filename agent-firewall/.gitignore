@@ -1,13 +1,67 @@
+# Local virtual environments
 .venv/
+venv/
+env/
+ENV/
+
+# Environment and secrets (keep .env.example)
+.env
+.env.*
+!.env.example
+.pypirc
+
+# Generated local policy (contains demo passwords). Keep firewall.example.yaml.
+firewall.yaml
+
+# SQLite runtime DB and journals
+firewall.db
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Python bytecode and caches
 __pycache__/
 *.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+*.cover
+
+# Packaging / install artifacts
+build/
+dist/
+wheels/
+*.egg
 *.egg-info/
 .eggs/
-dist/
-build/
-.pytest_cache/
-.env
-firewall.db
-firewall.yaml
-*.db
+pip-wheel-metadata/
+*.whl
+
+# Sentence-transformers / Hugging Face local caches (agent-firewall[ml])
+.cache/
+*.onnx
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
 .DS_Store
+Thumbs.db
+Desktop.ini
+
+# Logs and temp
+*.log
+*.tmp
+tmp/
+temp/

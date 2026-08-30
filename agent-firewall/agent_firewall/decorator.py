@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import inspect
 import json
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 from functools import wraps
 from typing import Any, TypeVar
 
@@ -19,6 +21,21 @@ logger = logging.getLogger(__name__)
 
 _policy_engine: PolicyEngine | None = None
 _guard_pipeline: Any = None  # lazy import to avoid circular imports
+
+
+def _is_async_callable(fn: Callable[..., Any]) -> bool:
+    """True if ``fn`` (or the function it wraps) is a coroutine function."""
+    if inspect.iscoroutinefunction(fn):
+        return True
+    return inspect.iscoroutinefunction(inspect.unwrap(fn))
+
+
+@dataclass(frozen=True)
+class _GateResult:
+    """Outcome of policy + guards before the real tool runs."""
+
+    should_execute: bool
+    response: Any = None
 
 
 def _get_policy_engine() -> PolicyEngine:
@@ -60,6 +77,10 @@ def guarded_tool(
     """
     Intercept tool calls and apply YAML policy (+ optional decorator override).
 
+    Works with both ``def`` and ``async def`` tools. An async tool stays a
+    coroutine function (``inspect.iscoroutinefunction`` remains True), so
+    LangChain / CrewAI / FastAPI will ``await`` it as usual.
+
     Non-blocking on require_approval: returns a dashboard message immediately and
     executes the real tool in a background waiter after approve.
 
@@ -78,8 +99,7 @@ def guarded_tool(
     """
 
     def decorator(fn: F) -> F:
-        @wraps(fn)
-        def wrapper(*args: Any, **kwargs: Any) -> Any:
+        def gate(*args: Any, **kwargs: Any) -> _GateResult:
             engine = _get_policy_engine()
             # Prefer kwargs as payload (typical tool calling). Merge positional by name if needed.
             payload = dict(kwargs)
@@ -150,9 +170,12 @@ def guarded_tool(
                     requested_by=requested_by,
                     matched_rule=decision.matched_rule,
                 )
-                return (
-                    f"Blocked by Agent Firewall policy rule '{decision.matched_rule}'. "
-                    f"Tool '{fn.__name__}' was not executed."
+                return _GateResult(
+                    should_execute=False,
+                    response=(
+                        f"Blocked by Agent Firewall policy rule '{decision.matched_rule}'. "
+                        f"Tool '{fn.__name__}' was not executed."
+                    ),
                 )
 
             if decision.action == PolicyAction.ALLOW:
@@ -163,7 +186,7 @@ def guarded_tool(
                     requested_by=requested_by,
                     matched_rule=decision.matched_rule,
                 )
-                return fn(*args, **kwargs)
+                return _GateResult(should_execute=True)
 
             # require_approval
             pending_id = client.create_pending(
@@ -183,12 +206,32 @@ def guarded_tool(
                 client=client,
             )
             settings = get_settings()
-            return (
-                f"This tool requires human approval. Request #{pending_id} was added to the "
-                f"Agent Firewall dashboard ({settings.firewall_url}). "
-                f"Sign in and approve or reject it there. "
-                f"Payload: {json.dumps(payload, default=str)}"
+            return _GateResult(
+                should_execute=False,
+                response=(
+                    f"This tool requires human approval. Request #{pending_id} was added to the "
+                    f"Agent Firewall dashboard ({settings.firewall_url}). "
+                    f"Sign in and approve or reject it there. "
+                    f"Payload: {json.dumps(payload, default=str)}"
+                ),
             )
+
+        if _is_async_callable(fn):
+            @wraps(fn)
+            async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
+                result = gate(*args, **kwargs)
+                if not result.should_execute:
+                    return result.response
+                return await fn(*args, **kwargs)
+
+            return async_wrapper  # type: ignore[return-value]
+
+        @wraps(fn)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            result = gate(*args, **kwargs)
+            if not result.should_execute:
+                return result.response
+            return fn(*args, **kwargs)
 
         return wrapper  # type: ignore[return-value]
 

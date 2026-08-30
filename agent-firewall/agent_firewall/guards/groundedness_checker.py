@@ -9,7 +9,7 @@ Strategy:
   * **Fallback**: Jaccard word-overlap (when sentence-transformers is not installed).
 
 The fallback keeps the library functional without heavy ML dependencies.
-Install the full ML stack with ``pip install agent-firewall[ml]``.
+Install the full ML stack with ``pip install agent-tool-firewall[ml]``.
 
 This is embedding similarity, not a full NLI entailment model.
 """

@@ -1,13 +1,35 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "agent-firewall"
-version = "0.2.0"
+name = "agent-tool-firewall"
+version = "0.2.1"
 description = "Human-in-the-loop approval firewall for Python agent tool calls"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
+authors = [
+    { name = "HariharanT99", email = "hariplanter@gmail.com" },
+]
+keywords = [
+    "agent",
+    "firewall",
+    "human-in-the-loop",
+    "tool-calling",
+    "security",
+    "audit",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+    "Topic :: Software Development :: Libraries",
+]
 dependencies = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.30.0",
@@ -24,6 +46,11 @@ dependencies = [
 dev = ["pytest>=8.0.0", "pytest-cov>=5.0.0"]
 ml = ["sentence-transformers>=2.2.0", "numpy>=1.24.0"]
 
+[project.urls]
+Homepage = "https://github.com/HariharanT99/agent-firewall"
+Repository = "https://github.com/HariharanT99/agent-firewall"
+Issues = "https://github.com/HariharanT99/agent-firewall/issues"
+
 [project.scripts]
 agent-firewall = "agent_firewall.cli:main"
 
@@ -32,7 +59,7 @@ where = ["."]
 include = ["agent_firewall*"]
 
 [tool.setuptools.package-data]
-agent_firewall = ["ui/templates/*", "ui/static/*"]
+agent_firewall = ["ui/templates/*", "ui/static/*", "data/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
