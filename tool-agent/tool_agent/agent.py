@@ -112,16 +112,66 @@ def _message_role(message: Any) -> str | None:
     return role if isinstance(role, str) else None
 
 
-def tools_used_from_messages(messages: Any) -> list[str]:
-    """Tool names invoked after the latest user message."""
+def _is_human_user_message(message: Any) -> bool:
+    """True for a typed user prompt, not a tool-result message (also role=user)."""
+    if _message_role(message) != "user":
+        return False
+    for block in _content_blocks(message):
+        if not isinstance(block, dict):
+            continue
+        if block.get("toolResult") or block.get("tool_result"):
+            continue
+        text = block.get("text")
+        if isinstance(text, str) and text.strip():
+            return True
+    return False
+
+
+def _after_last_human_turn(messages: list[Any]) -> list[Any]:
+    last_human = -1
+    for index, message in enumerate(messages):
+        if _is_human_user_message(message):
+            last_human = index
+    return messages[last_human + 1 :]
+
+
+def _tool_result_texts(result: dict[str, Any]) -> list[str]:
+    content = result.get("content")
+    texts: list[str] = []
+    if isinstance(content, list):
+        for item in content:
+            if isinstance(item, dict):
+                text = item.get("text")
+                if isinstance(text, str) and text.strip():
+                    texts.append(text.strip())
+            elif isinstance(item, str) and item.strip():
+                texts.append(item.strip())
+    elif isinstance(content, str) and content.strip():
+        texts.append(content.strip())
+    return texts
+
+
+def tool_results_from_messages(messages: Any) -> list[str]:
+    """Tool return texts after the latest human message."""
     if not isinstance(messages, list):
         return []
-    last_user = -1
-    for index, message in enumerate(messages):
-        if _message_role(message) == "user":
-            last_user = index
+    texts: list[str] = []
+    for message in _after_last_human_turn(messages):
+        for block in _content_blocks(message):
+            if not isinstance(block, dict):
+                continue
+            result = block.get("toolResult") or block.get("tool_result")
+            if isinstance(result, dict):
+                texts.extend(_tool_result_texts(result))
+    return texts
+
+
+def tools_used_from_messages(messages: Any) -> list[str]:
+    """Tool names invoked after the latest human message."""
+    if not isinstance(messages, list):
+        return []
     names: list[str] = []
-    for message in messages[last_user + 1 :]:
+    for message in _after_last_human_turn(messages):
         for block in _content_blocks(message):
             if not isinstance(block, dict):
                 continue
@@ -131,6 +181,22 @@ def tools_used_from_messages(messages: Any) -> list[str]:
                 if isinstance(name, str) and name:
                     names.append(name)
     return names
+
+
+def reply_from_turn(result: Any, messages: Any) -> str:
+    """Prefer the tool return when the model called a tool but did not quote it.
+
+    Small local models often emit a canned follow-up in the same turn as the
+    tool call (or after it) and never repeat the tool string. The chat window
+    should still show that string — it is the answer.
+    """
+    model_text = result_to_text(result)
+    results = tool_results_from_messages(messages)
+    if not results:
+        return model_text
+    if model_text and any(item in model_text for item in results):
+        return model_text
+    return "\n".join(results)
 
 
 def run_prompt(agent: Agent, prompt: str, max_steps: int) -> Any:

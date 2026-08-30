@@ -10,25 +10,51 @@ from strands import tool
 from tool_agent.logger import log_tool_call
 
 
+def _is_async_callable(fn) -> bool:
+    if inspect.iscoroutinefunction(fn):
+        return True
+    return inspect.iscoroutinefunction(inspect.unwrap(fn))
+
+
 def reject_if_missing(*field_names: str):
-    """Skip the firewall and the tool when a required argument is blank."""
+    """Skip the firewall and the tool when a required argument is blank.
+
+    Mirrors ``@guarded_tool``: an ``async def`` tool stays a coroutine function
+    so Strands will await it.
+    """
 
     def decorator(fn):
         signature = inspect.signature(fn)
 
-        @wraps(fn)
-        def wrapper(*args: Any, **kwargs: Any) -> Any:
+        def _missing_message(*args: Any, **kwargs: Any) -> str | None:
             bound = signature.bind_partial(*args, **kwargs)
             missing = [
                 name
                 for name in field_names
                 if _is_blank(bound.arguments.get(name))
             ]
-            if missing:
-                return (
-                    f"Tool '{fn.__name__}' was not executed: missing {', '.join(missing)}. "
-                    "Ask the user for the missing value. Do not invent it."
-                )
+            if not missing:
+                return None
+            return (
+                f"Tool '{fn.__name__}' was not executed: missing {', '.join(missing)}. "
+                "Ask the user for the missing value. Do not invent it."
+            )
+
+        if _is_async_callable(fn):
+            @wraps(fn)
+            async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
+                message = _missing_message(*args, **kwargs)
+                if message:
+                    return message
+                return await fn(*args, **kwargs)
+
+            return async_wrapper
+
+        @wraps(fn)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            message = _missing_message(*args, **kwargs)
+            if message:
+                return message
             return fn(*args, **kwargs)
 
         return wrapper
@@ -47,7 +73,7 @@ def _is_blank(value: Any) -> bool:
 @tool
 @reject_if_missing("account_id")
 @guarded_tool()
-def get_account_balance(account_id: str) -> str:
+async def get_account_balance(account_id: str) -> str:
     """Look up the current balance. Call only when this message includes an account id.
 
     Args:
@@ -60,7 +86,7 @@ def get_account_balance(account_id: str) -> str:
 @tool
 @reject_if_missing("account_id")
 @guarded_tool()
-def list_recent_transactions(account_id: str, limit: int = 3) -> str:
+async def list_recent_transactions(account_id: str, limit: int = 3) -> str:
     """List recent transactions. Call only when this message includes an account id.
 
     Args:
@@ -80,7 +106,7 @@ def list_recent_transactions(account_id: str, limit: int = 3) -> str:
 @tool
 @reject_if_missing("to")
 @guarded_tool()
-def send_payment(amount: float, to: str) -> str:
+async def send_payment(amount: float, to: str) -> str:
     """Send a payment. Call only when this message includes both amount and recipient.
 
     Do not call this tool for "send $500" or "pay 500" if no recipient was named.
@@ -97,7 +123,7 @@ def send_payment(amount: float, to: str) -> str:
 @tool
 @reject_if_missing("to", "subject")
 @guarded_tool()
-def send_email(to: str, subject: str, body: str) -> str:
+async def send_email(to: str, subject: str, body: str) -> str:
     """Send an email. Call only when this message includes a recipient address.
 
     Args:

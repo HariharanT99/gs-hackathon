@@ -4,7 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from tool_agent.agent import build_agent, result_to_text, run_prompt
+from tool_agent.agent import build_agent, reply_from_turn, run_prompt
 from tool_agent.config import AppConfig, load_config, resolve_litellm_model_id
 from tool_agent.firewall import configure_firewall
 from tool_agent.logger import configure_logging, get_log_path
@@ -29,7 +29,7 @@ def _run_one(agent: object, prompt: str, max_steps: int) -> None:
     print(f"\n> {prompt}\n")
     result = run_prompt(agent, prompt, max_steps)  # type: ignore[arg-type]
     print("\n--- agent reply ---")
-    print(result_to_text(result) or result)
+    print(reply_from_turn(result, getattr(agent, "messages", [])) or result)
     print("-------------------\n")
 
 

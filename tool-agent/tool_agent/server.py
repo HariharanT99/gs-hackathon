@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from agent_firewall import set_current_user
 from tool_agent.agent import (
     build_agent,
-    result_to_text,
+    reply_from_turn,
     run_prompt,
     tools_used_from_messages,
 )
@@ -101,10 +101,11 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
             result = run_prompt(agent, body.message.strip(), cfg.max_steps)
         except Exception as exc:
             raise HTTPException(status_code=502, detail=str(exc) or exc.__class__.__name__) from exc
+        messages = getattr(agent, "messages", [])
         return ChatResponse(
             session_id=session_id,
-            reply=result_to_text(result) or "(empty reply)",
-            tools_used=tools_used_from_messages(getattr(agent, "messages", [])),
+            reply=reply_from_turn(result, messages) or "(empty reply)",
+            tools_used=tools_used_from_messages(messages),
         )
 
     @app.post("/api/chat/reset")

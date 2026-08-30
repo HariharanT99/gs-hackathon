@@ -13,7 +13,11 @@ dependencies = [
     "pyyaml>=6.0",
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.30.0",
+    "agent-tool-firewall",
 ]
+
+[tool.uv.sources]
+agent-tool-firewall = { path = "../agent-firewall", editable = true }
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0.0"]

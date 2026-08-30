@@ -2,7 +2,7 @@
 
 A small **tool-calling** demo app built with the [Strands Agents](https://strandsagents.com/) SDK. Models are called through LiteLLM — either **Hugging Face Inference Providers** or a **local Ollama** model. Tools do not call real APIs — each one appends a JSON line to a log file.
 
-This project consumes the `agent-firewall` library: every tool is wrapped with `@guarded_tool()`, so calls are allowed, blocked, or sent to the approval dashboard according to `firewall.yaml`.
+This project consumes the sibling `agent-firewall` library (editable install): every tool is wrapped with `@guarded_tool()`, so calls are allowed, blocked, or sent to the approval dashboard according to `firewall.yaml`. `@guarded_tool` keeps `async def` tools as coroutine functions so Strands can await them.
 
 ## Setup
 
@@ -15,7 +15,7 @@ pip install -e ../agent-firewall
 pip install -e ".[dev]"
 ```
 
-`agent-firewall` is a normal installable package. Install it into this venv first so `from agent_firewall import guarded_tool` resolves like any other library.
+The first pip command installs the local `../agent-firewall` checkout (including the async `@guarded_tool` wrapper). After that, `from agent_firewall import guarded_tool` resolves like any other library. If you previously installed `agent-firewall` from TestPyPI, uninstall it first (`pip uninstall agent-firewall`) so it does not shadow the local package. If you use `uv`, `uv sync` in this directory does the same via `[tool.uv.sources]`.
 
 Copy the example config (already present as `config.yaml`) and choose a backend.
 
@@ -114,12 +114,12 @@ Tool calls are appended to `logs/tool_calls.log` (path is configurable) only whe
 
 ## Tools
 
-All tools only write a log line and return a demo string, after Agent Firewall has decided:
+All tools only write a log line and return a demo string, after Agent Firewall has decided. A mix of `async def` and `def` tools exercises both `@guarded_tool` wrappers:
 
-- `get_account_balance(account_id)`
-- `list_recent_transactions(account_id, limit)`
-- `send_payment(amount, to)`
-- `send_email(to, subject, body)`
+- `get_account_balance(account_id)` — async
+- `list_recent_transactions(account_id, limit)` — async
+- `send_payment(amount, to)` — async
+- `send_email(to, subject, body)` — async
 - `delete_user(user_id)`
 - `transfer_all_funds(from_account, to_account)`
 
