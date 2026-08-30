@@ -163,6 +163,8 @@ pre.payload {
   border-radius: 12px;
   overflow: auto;
   font-size: 0.85rem;
+  white-space: pre-wrap;
+  word-wrap: break-word;
 }
 
 .payload-cell {

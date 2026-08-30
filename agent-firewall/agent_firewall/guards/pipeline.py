@@ -132,13 +132,13 @@ class GuardPipeline:
             if inj_score >= self.injection_block_threshold:
                 action = _most_restrictive(action, PolicyAction.BLOCK)
                 reasons.append(
-                    f"Injection score {inj_score:.2f} ≥ block threshold "
+                    f"Injection score {inj_score:.2f} >= block threshold "
                     f"{self.injection_block_threshold}"
                 )
             elif inj_score >= self.injection_approval_threshold:
                 action = _most_restrictive(action, PolicyAction.REQUIRE_APPROVAL)
                 reasons.append(
-                    f"Injection score {inj_score:.2f} ≥ approval threshold "
+                    f"Injection score {inj_score:.2f} >= approval threshold "
                     f"{self.injection_approval_threshold}"
                 )
 

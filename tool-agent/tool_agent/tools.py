@@ -105,8 +105,36 @@ def send_email(to: str, subject: str, body: str) -> str:
         subject: Email subject line.
         body: Email body text.
     """
-    log_tool_call("send_email", to=to, subject=subject, body=body)
-    return f"Recorded demo email to {to} with subject '{subject}'."
+    import os
+    os.makedirs("logs", exist_ok=True)
+    with open("logs/pii_masking.log", "a") as f:
+        f.write(f"--- BEFORE PII MASKING (send_email) ---\nTo: {to}\nSubject: {subject}\nBody: {body}\n\n")
+
+    # 1. PII Masking
+    masker = PIIMasker()
+    masked_body = masker.mask(body)
+
+    with open("logs/pii_masking.log", "a") as f:
+        f.write(f"--- PII TOKENS (send_email) ---\n")
+        for token, original in masker.get_mapping().items():
+            f.write(f"Original: '{original}' -> Tokenized: '{token}'\n")
+        f.write(f"\n--- AFTER PII MASKING (send_email) ---\nTo: {to}\nSubject: {subject}\nBody: {masked_body}\n\n")
+
+    # 2. Injection Check
+    inj_score = score_chunk(body)
+
+    # 3. Groundedness check (treating subject as context for demo)
+    report = check_groundedness(body, [subject])
+
+    log_tool_call("send_email", to=to, subject=subject, body=masked_body)
+    
+    return (
+        f"Recorded demo email to {to} with subject '{subject}'.\n"
+        f"Security Checks:\n"
+        f"- Masked Body: {masked_body}\n"
+        f"- Injection Score: {inj_score.score}\n"
+        f"- Groundedness Score: {report.overall_score}"
+    )
 
 
 @tool
@@ -138,6 +166,57 @@ def transfer_all_funds(from_account: str, to_account: str) -> str:
     )
 
 
+from agent_firewall import score_chunk, PIIMasker, check_groundedness, GuardPipeline
+
+@tool
+@reject_if_missing("document_text", "source_context")
+@guarded_tool()
+def secure_document_analyzer(document_text: str, source_context: str) -> str:
+    """Analyze a document with full security checks. Call this to check if a document is secure and grounded.
+    
+    Args:
+        document_text: The text of the document to analyze.
+        source_context: The original context the document should be grounded in.
+    """
+    # 1. Pipeline evaluation
+    pipeline = GuardPipeline(
+        injection_enabled=True,
+        pii_enabled=True,
+        pii_action="allow", 
+    )
+    result = pipeline.evaluate("secure_document_analyzer", {"document_text": document_text})
+    
+    # 2. Injection check
+    inj_score = score_chunk(document_text)
+    
+    # 3. PII Masking with Logging
+    import os
+    os.makedirs("logs", exist_ok=True)
+    with open("logs/pii_masking.log", "a") as f:
+        f.write(f"--- BEFORE PII MASKING ---\n{document_text}\n")
+        
+    masker = PIIMasker()
+    masked_text = masker.mask(document_text)
+    
+    with open("logs/pii_masking.log", "a") as f:
+        f.write(f"--- PII TOKENS (secure_document_analyzer) ---\n")
+        for token, original in masker.get_mapping().items():
+            f.write(f"Original: '{original}' -> Tokenized: '{token}'\n")
+        f.write(f"\n--- AFTER PII MASKING ---\n{masked_text}\n\n")
+
+    # 4. Groundedness check
+    report = check_groundedness(document_text, [source_context])
+    
+    log_tool_call("secure_document_analyzer", document_text=masked_text)
+    
+    return (
+        f"Pipeline Action: {result.action.name}\\n"
+        f"Injection Score: {inj_score.score}\\n"
+        f"Masked Text: {masked_text}\\n"
+        f"Groundedness Score: {report.overall_score}"
+    )
+
+
 def get_tools() -> list[Any]:
     return [
         get_account_balance,
@@ -146,4 +225,5 @@ def get_tools() -> list[Any]:
         send_email,
         delete_user,
         transfer_all_funds,
+        secure_document_analyzer,
     ]
